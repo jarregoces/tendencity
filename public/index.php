@@ -8,6 +8,18 @@ ob_start(); // permite poner cookies de medición después de renderizar
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+/* ---------- Un solo dominio: el de SITE_URL ----------
+   Si alguien entra por otro dominio que apunta a esta tienda (el viejo tendencity.store, o www),
+   lo mandamos al de SITE_URL con 301: Google y los anuncios viejos pasan al dominio nuevo.
+   Solo GET/HEAD de páginas: la API, el formulario de pedido y los webhooks no se redirigen. */
+$canonHost = strtolower((string) parse_url((string) env('SITE_URL', ''), PHP_URL_HOST));
+$reqHost = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+if ($canonHost !== '' && $reqHost !== '' && $reqHost !== $canonHost && in_array($method, ['GET', 'HEAD'], true)
+    && !str_starts_with($path, '/api/') && !in_array($reqHost, ['localhost', '127.0.0.1'], true)) {
+    header('Location: ' . rtrim((string) env('SITE_URL'), '/') . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
+    exit;
+}
 $catalog = new Catalog(db());
 
 /* ---------- Endpoints sin barra final ---------- */
