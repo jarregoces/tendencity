@@ -1,10 +1,8 @@
-name: Desplegar tienda Guatemala
+name: Desplegar Guatemala (hosting anterior, manual)
 
 # Se ejecuta al actualizar main, o a mano desde la pestaña Actions ("Run workflow").
+# Hosting anterior (tendencity.store, vencido): solo se ejecuta a mano desde Actions.
 on:
-  push:
-    # La rama claude/… está solo mientras probamos (el repositorio aún no tiene main). Quítala después.
-    branches: [main, claude/eager-volta-hgq4ut]
   workflow_dispatch:
 
 concurrency:

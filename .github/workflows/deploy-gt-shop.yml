@@ -1,0 +1,55 @@
+name: Desplegar Guatemala (tendencity.shop)
+
+# Sube la tienda de Guatemala a la carpeta gt/ del hosting de tendencity.shop.
+# Secretos necesarios (GitHub → Settings → Secrets and variables → Actions):
+#   SHOP_FTP_SERVER, SHOP_FTP_USERNAME, SHOP_FTP_PASSWORD  → cuenta FTP del hosting nuevo
+#   GT_ENV                                                  → contenido completo del .env de Guatemala
+on:
+  push:
+    # La rama claude/… está solo mientras el repositorio no tenga main. Quítala después.
+    branches: [main, claude/eager-volta-hgq4ut]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-gt-shop
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar sintaxis PHP
+        run: find src public cli templates -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Verificar secretos del hosting
+        id: chk
+        env:
+          S: ${{ secrets.SHOP_FTP_SERVER }}
+        run: |
+          if [ -n "$S" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::warning::Faltan los secretos SHOP_FTP_*: no se sube nada."; echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+
+      # El .env se arma desde el secreto GT_ENV (nunca está en el repositorio).
+      - name: Crear .env desde el secreto
+        env:
+          GT_ENV: ${{ secrets.GT_ENV }}
+        run: |
+          if [ -n "$GT_ENV" ]; then printf '%s\n' "$GT_ENV" > .env; echo ".env creado"; else echo "Sin secreto GT_ENV: no se sube .env"; fi
+
+      - name: Subir por FTP a gt/
+        if: steps.chk.outputs.ok == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.SHOP_FTP_SERVER }}
+          username: ${{ secrets.SHOP_FTP_USERNAME }}
+          password: ${{ secrets.SHOP_FTP_PASSWORD }}
+          protocol: ftps
+          server-dir: ${{ vars.SHOP_SERVER_DIR || 'gt/' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            public/uploads/**
+            logs/**
+            README.md

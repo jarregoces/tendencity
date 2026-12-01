@@ -20,7 +20,22 @@ final class Migrator
         try {
             $v = (int) $db->query("SELECT v FROM settings WHERE k = 'schema_version'")->fetchColumn();
         } catch (PDOException) {
-            return; // tienda aún no instalada (sin tabla settings): se instala con los .sql base
+            // Base de datos vacía (hosting nuevo): se instala sola con los .sql base, sin pasar por phpMyAdmin
+            $m = new self($db);
+            if ($m->hasTable('products') || $m->hasTable('settings')) {
+                return; // instalación a medias: no tocar, revisar a mano
+            }
+            $db->query("SELECT GET_LOCK('tendencity_install', 60)");   // dos visitas a la vez no instalan dos veces
+            try {
+                if (!$m->hasTable('settings')) {
+                    $m->runFile('schema.sql');
+                    $m->runFile('schema_tienda.sql');
+                    error_log('[migrator] base de datos instalada desde cero');
+                }
+            } finally {
+                $db->query("SELECT RELEASE_LOCK('tendencity_install')");
+            }
+            $v = 0;
         }
         if ($v >= self::VERSION) {
             return;
