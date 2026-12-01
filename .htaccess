@@ -6,6 +6,4 @@ RewriteRule ^\.env - [F,L]
 RewriteCond %{REQUEST_URI} !^/public/
 RewriteRule ^(.*)$ public/$1 [L]
 
-# php -- BEGIN cPanel-generated handler, do not edit
-# This domain inherits the “PHP” package.
-# php -- END cPanel-generated handler, do not edit
+# El registro de errores de PHP lo configura cPanel en .user.ini (el despliegue no lo toca).
