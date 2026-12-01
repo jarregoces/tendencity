@@ -20,7 +20,16 @@ final class Migrator
         try {
             $v = (int) $db->query("SELECT v FROM settings WHERE k = 'schema_version'")->fetchColumn();
         } catch (PDOException) {
-            return; // tienda aún no instalada (sin tabla settings): se instala con los .sql base
+            // Tienda sin instalar. Si la base está VACÍA (hosting nuevo), se instala sola con los .sql base;
+            // si tiene otras tablas no se toca nada (podría ser otra aplicación).
+            if ((int) $db->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()')->fetchColumn() !== 0) {
+                return;
+            }
+            $m = new self($db);
+            $m->runFile('schema.sql');
+            $m->runFile('schema_tienda.sql');
+            $m->run();
+            return;
         }
         if ($v >= self::VERSION) {
             return;
