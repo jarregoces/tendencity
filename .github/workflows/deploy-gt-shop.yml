@@ -1,6 +1,8 @@
 name: Desplegar Guatemala (tendencity.shop)
 
-# Sube la tienda de Guatemala a la carpeta gt/ del hosting de tendencity.shop.
+# Sube la tienda de Guatemala a la carpeta /gt del hosting de tendencity.shop (subdominio gt.tendencity.shop).
+# Usa la cuenta FTP de Guatemala (tendencitygt@gt.tendencity.shop), que ya empieza dentro de /gt:
+# por eso se sube a su raíz («./»). Con la cuenta principal habría que poner la variable SHOP_SERVER_DIR = gt/
 # Secretos necesarios (GitHub → Settings → Secrets and variables → Actions):
 #   SHOP_FTP_SERVER, SHOP_FTP_USERNAME, SHOP_FTP_PASSWORD  → cuenta FTP del hosting nuevo
 #   GT_ENV                                                  → contenido completo del .env de Guatemala
@@ -37,7 +39,7 @@ jobs:
         run: |
           if [ -n "$GT_ENV" ]; then printf '%s\n' "$GT_ENV" > .env; echo ".env creado"; else echo "Sin secreto GT_ENV: no se sube .env"; fi
 
-      - name: Subir por FTP a gt/
+      - name: Subir por FTP a /gt
         if: steps.chk.outputs.ok == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -45,7 +47,7 @@ jobs:
           username: ${{ secrets.SHOP_FTP_USERNAME }}
           password: ${{ secrets.SHOP_FTP_PASSWORD }}
           protocol: ftps
-          server-dir: ${{ vars.SHOP_SERVER_DIR || 'gt/' }}
+          server-dir: ${{ vars.SHOP_SERVER_DIR || './' }}
           exclude: |
             **/.git*
             **/.git*/**
