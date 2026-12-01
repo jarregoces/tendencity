@@ -29,7 +29,7 @@ jobs:
       - name: Subir por FTP a cPanel
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: ${{ vars.FTP_HOST || 'server4.websiteserverbox.com' }}  # nombre que trae el certificado del FTP (misma IP que la tienda)
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
