@@ -40,8 +40,10 @@ if (strlen($token) < 32) {
     $out(['ok' => false, 'error' => 'API desactivada: falta API_TOKEN (mínimo 32 caracteres) en el .env'], 503);
 }
 $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
-$sent = str_starts_with($auth, 'Bearer ') ? substr($auth, 7) : (string) ($_SERVER['HTTP_X_API_KEY'] ?? '');
-if (!hash_equals($token, trim($sent))) {
+// Vale la clave en cualquiera de los dos headers (un proxy puede poner su propio Authorization)
+$bearer = str_starts_with($auth, 'Bearer ') ? trim(substr($auth, 7)) : '';
+$xkey = trim((string) ($_SERVER['HTTP_X_API_KEY'] ?? ''));
+if (!hash_equals($token, $bearer) && !hash_equals($token, $xkey)) {
     usleep(300000);
     $out(['ok' => false, 'error' => 'No autorizado'], 401);
 }
