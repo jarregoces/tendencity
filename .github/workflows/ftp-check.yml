@@ -24,7 +24,8 @@ jobs:
           echo | timeout 20 openssl s_client -starttls ftp -connect "$S:21" 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName || true
           echo "DNS tendencity.shop:"; for t in A AAAA NS; do echo "  $t: $(dig +short $t tendencity.shop | tr '\n' ' ')"; done
           echo "  www: $(dig +short www.tendencity.shop | tr '\n' ' ')"
-          for u in https://tendencity.shop/ https://www.tendencity.shop/ http://tendencity.shop/; do
+          echo "DNS tendencity.store: $(dig +short A tendencity.store | tr '\n' ' ') NS: $(dig +short NS tendencity.store | tr '\n' ' ')"
+          for u in https://tendencity.shop/ https://www.tendencity.shop/ http://tendencity.shop/ https://tendencity.store/ https://www.tendencity.store/ https://tendencity.store/robots.txt; do
             echo "--- $u"; curl -s -o /tmp/b.html -m 20 -w "  codigo %{http_code} ip %{remote_ip} redirige %{redirect_url}\n" "$u" || true
             grep -io '<title>[^<]*' /tmp/b.html | head -1 || true; curl -sI -m 20 "$u" | grep -i '^server' || true
           done
