@@ -44,16 +44,35 @@ function db(): PDO
 {
     static $pdo = null;
     if ($pdo === null) {
-        $pdo = new PDO(
-            sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', env('DB_HOST', 'localhost'), env('DB_NAME')),
-            env('DB_USER'),
-            env('DB_PASS'),
-            [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]
-        );
+        try {
+            $pdo = new PDO(
+                sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', env('DB_HOST', 'localhost'), env('DB_NAME')),
+                env('DB_USER'),
+                env('DB_PASS'),
+                [
+                    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES   => false,
+                ]
+            );
+        } catch (PDOException $e) {
+            // Mensaje claro y seguro (sin contraseñas) en vez de un 500 sin explicación
+            error_log('[db] ' . $e->getMessage());
+            $hasEnv = is_file(dirname(__DIR__) . '/.env');
+            $code = (int) ($e->errorInfo[1] ?? $e->getCode());
+            $why = match (true) {
+                !$hasEnv          => 'falta el archivo .env en la carpeta de la tienda',
+                $code === 1045    => 'usuario o contraseña de la base de datos incorrectos (o el usuario no está asignado a la base en cPanel)',
+                $code === 1044    => 'el usuario no tiene permiso sobre esa base de datos (asígnalo con TODOS LOS PRIVILEGIOS en cPanel)',
+                $code === 1049    => 'la base de datos indicada en DB_NAME no existe',
+                $code === 2002    => 'no se encuentra el servidor de base de datos (revisa DB_HOST)',
+                default           => 'error de conexión a la base de datos',
+            };
+            http_response_code(503);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Retry-After: 60');
+            exit("La tienda no está disponible en este momento.\nDiagnóstico: {$why} (código {$code}).\n");
+        }
         // NOW() y CURRENT_TIMESTAMP de MySQL en la misma hora que PHP (Colombia UTC-5 / Guatemala UTC-6, sin horario de verano)
         $pdo->exec("SET time_zone = '" . date('P') . "'");
         // Completa sola la base de datos si falta algún cambio de versión (no hace falta correr los .sql)
