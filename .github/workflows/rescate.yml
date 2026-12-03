@@ -21,11 +21,12 @@ jobs:
           grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's#</\?loc>##g' > urls.txt
           echo "URLs en el sitemap: $(wc -l < urls.txt)  (productos: $(grep -c '/p/' urls.txt))"
           # Cada página con sus imágenes y videos (también los de otros dominios, como Mastershop)
-          wget -q -e robots=off -x -p -H --tries=2 --timeout=30 --wait=0.2 -i urls.txt || true
+          wget -q -e robots=off -x -p -H --exclude-domains fonts.googleapis.com,fonts.gstatic.com,www.googletagmanager.com,connect.facebook.net,analytics.tiktok.com --tries=2 --timeout=30 --wait=0.2 -i urls.txt || true
           # Fotos en atributos que wget no sigue (data-src, srcset, JSON-LD)
           grep -rhoE '(https://tendencity\.store)?/(uploads|assets/productos)/[^"'"'"' )<>]+' --include=index.html . \
             | sed 's#^/#https://tendencity.store/#' | sort -u > extra.txt
           wget -q -x -nc --tries=2 --timeout=30 -i extra.txt || true
+          find . -type f -name '*[:?*<>|"]*' -delete   # nombres que GitHub no acepta en artefactos
           echo "Archivos descargados: $(find . -type f | wc -l) | Tamaño: $(du -sh . | cut -f1)"
           find . -path '*/p/*' -name index.html | wc -l | xargs echo "Fichas de producto:"
 
