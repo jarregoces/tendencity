@@ -37,6 +37,14 @@ También puedes marcar a mano: Pedidos → «Por despachar (Dropi)» → «Ya es
 
 Detalle de la API en `src/api_endpoint.php`.
 
+## Despliegue de Guatemala en tendencity.shop
+
+`.github/workflows/deploy-gt-shop.yml` sube la tienda a la carpeta `/gt` (subdominio **gt.tendencity.shop**)
+cada vez que se actualiza el código. Usa la cuenta FTP de Guatemala y crea el `.env` desde el secreto `GT_ENV`.
+Secretos: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (o `SHOP_FTP_*`) y `GT_ENV`.
+Con la base de datos vacía, la tienda instala sola sus tablas la primera vez que se abre.
+Si algo falla con la base de datos, la tienda muestra un diagnóstico (sin contraseñas) en lugar de un error 500.
+
 ## Despliegue automático (GitHub Actions → cPanel)
 
 `.github/workflows/deploy-gt.yml` sube la tienda de Guatemala por FTP cada vez que se actualiza `main`
