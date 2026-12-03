@@ -15,6 +15,7 @@ declare(strict_types=1);
  *   POST /api/productos/importar        archivo .xlsx/.csv (campo "archivo") con el formato de la carga masiva
  *   GET  /api/productos[?q=texto]       productos (id, nombre, SKU, precio, stock, publicado, URL)
  *   GET  /api/categorias                rutas de categoría válidas para la carga masiva
+ *   POST /api/categorias {"ruta":"hogar-y-cocina/juguetes","nombre":"Juguetes"}  crea la categoría si no existe
  *   GET  /api/ajustes                   ajustes editables
  *   POST /api/testimonios  {"sku":"4664+28315","items":[{"name":"Ana P.","city":"","rating":5,"text":"…"}]}
  *   POST /api/ajustes   {"whatsapp":"573182165374","pia_global":"0"}  cambia ajustes (solo los permitidos)
@@ -226,6 +227,28 @@ if (($seg[1] ?? '') === 'categorias' && $method === 'GET') {
         'nombre' => $c['name'],
     ], $all);
     $out(['ok' => true, 'categories' => $rows]);
+}
+
+// POST /api/categorias: crea una categoría (y su padre si falta). No toca las existentes.
+if (($seg[1] ?? '') === 'categorias' && $method === 'POST') {
+    $in = json_decode((string) file_get_contents('php://input'), true) ?: [];
+    $parts = array_values(array_filter(explode('/', strtolower(trim((string) ($in['ruta'] ?? ''), '/ ')))));
+    if (!$parts || count($parts) > 2 || array_filter($parts, fn($x) => !preg_match('/^[a-z0-9-]{1,120}$/', $x))) {
+        $out(['ok' => false, 'error' => 'ruta inválida: usa "padre" o "padre/hija" con minúsculas, números y guiones'], 422);
+    }
+    $parent = null; $created = [];
+    foreach ($parts as $i => $slug) {
+        $st = $db->prepare('SELECT id FROM categories WHERE slug = ? AND parent_id ' . ($parent ? '= ?' : 'IS NULL'));
+        $st->execute($parent ? [$slug, $parent] : [$slug]);
+        $id = $st->fetchColumn();
+        if (!$id) {
+            $name = $i === count($parts) - 1 && trim((string) ($in['nombre'] ?? '')) !== '' ? trim((string) $in['nombre']) : ucfirst(str_replace('-', ' ', $slug));
+            $db->prepare('INSERT INTO categories (parent_id, slug, name) VALUES (?, ?, ?)')->execute([$parent, $slug, mb_substr($name, 0, 120)]);
+            $id = (int) $db->lastInsertId(); $created[] = $slug;
+        }
+        $parent = (int) $id;
+    }
+    $out(['ok' => true, 'id' => $parent, 'creadas' => $created]);
 }
 
 if (($seg[1] ?? '') !== 'pedidos') {
