@@ -7,16 +7,20 @@ on:
     paths: ['.github/workflows/rescate.yml']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   rescate:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Apuntar tendencity.store a su servidor (el dominio ya no tiene DNS)
         run: echo "172.93.120.110 tendencity.store www.tendencity.store" | sudo tee -a /etc/hosts
 
       - name: Descargar sitemap, páginas y fotos
         run: |
-          mkdir -p rescate && cd rescate
+          mkdir -p /tmp/rescate && cd /tmp/rescate
           curl -sf https://tendencity.store/sitemap.xml -o sitemap.xml
           grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's#</\?loc>##g' > urls.txt
           echo "URLs en el sitemap: $(wc -l < urls.txt)  (productos: $(grep -c '/p/' urls.txt))"
@@ -30,8 +34,14 @@ jobs:
           echo "Archivos descargados: $(find . -type f | wc -l) | Tamaño: $(du -sh . | cut -f1)"
           find . -path '*/p/*' -name index.html | wc -l | xargs echo "Fichas de producto:"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rescate-tendencity-store
-          path: rescate/
-          retention-days: 30
+      - name: Guardar en el repositorio (fotos → se suben a la tienda nueva; páginas → solo para leerlas)
+        run: |
+          mkdir -p public/assets/rescate rescate/paginas
+          [ -d /tmp/rescate/tendencity.store/uploads ] && cp -r /tmp/rescate/tendencity.store/uploads public/assets/rescate/
+          (cd /tmp/rescate/tendencity.store && find . -name index.html | while read f; do mkdir -p "$GITHUB_WORKSPACE/rescate/paginas/$(dirname "$f")"; cp "$f" "$GITHUB_WORKSPACE/rescate/paginas/$f"; done)
+          cp /tmp/rescate/sitemap.xml /tmp/rescate/urls.txt rescate/
+          (cd /tmp/rescate && find . -type f ! -path './tendencity.store/*' ! -name '*.html' | sed 's#^\./##' > "$GITHUB_WORKSPACE/rescate/fotos_externas.txt")
+          echo "Fotos propias: $(find public/assets/rescate -type f | wc -l) | Páginas: $(find rescate/paginas -name index.html | wc -l)"
+          git config user.name "github-actions[bot]"; git config user.email "41898237+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/rescate rescate
+          git commit -qm "Rescate del catálogo de tendencity.store (fichas y fotos)" && git push origin HEAD:${{ github.ref_name }} || echo "Nada nuevo"
