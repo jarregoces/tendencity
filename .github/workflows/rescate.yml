@@ -1,7 +1,7 @@
 name: Rescatar catálogo de la tienda vieja
 
 # Lee la tienda vieja (tendencity.store) directo en su servidor, aunque el dominio ya no tenga DNS,
-# y guarda el sitemap, las fichas de producto y las fotos como artefacto. Solo lectura.
+# y guarda el sitemap, las fichas de producto y sus fotos como artefacto. Solo lectura.
 on:
   push:
     paths: ['.github/workflows/rescate.yml']
@@ -10,14 +10,27 @@ on:
 jobs:
   rescate:
     runs-on: ubuntu-latest
-    env:
-      IP: 172.93.120.110
-      OLD: tendencity.store
     steps:
-      - name: Probar acceso a la tienda vieja
+      - name: Apuntar tendencity.store a su servidor (el dominio ya no tiene DNS)
+        run: echo "172.93.120.110 tendencity.store www.tendencity.store" | sudo tee -a /etc/hosts
+
+      - name: Descargar sitemap, páginas y fotos
         run: |
-          R="--resolve $OLD:443:$IP --resolve www.$OLD:443:$IP"
-          for u in / /robots.txt /sitemap.xml; do curl -s $R -o /tmp/x -m 30 -w "https://$OLD$u -> %{http_code} %{redirect_url} (%{size_download} bytes)\n" "https://$OLD$u" || echo "falló $u"; done
-          head -c 600 /tmp/x; echo
-          echo "--- sin verificar nombre (solo diagnóstico de certificado):"
-          echo | timeout 15 openssl s_client -connect $IP:443 -servername $OLD 2>/dev/null | openssl x509 -noout -subject -enddate || true
+          mkdir -p rescate && cd rescate
+          curl -sf https://tendencity.store/sitemap.xml -o sitemap.xml
+          grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's#</\?loc>##g' > urls.txt
+          echo "URLs en el sitemap: $(wc -l < urls.txt)  (productos: $(grep -c '/p/' urls.txt))"
+          # Cada página con sus imágenes y videos (también los de otros dominios, como Mastershop)
+          wget -q -e robots=off -x -p -H --tries=2 --timeout=30 --wait=0.2 -i urls.txt || true
+          # Fotos en atributos que wget no sigue (data-src, srcset, JSON-LD)
+          grep -rhoE '(https://tendencity\.store)?/(uploads|assets/productos)/[^"'"'"' )<>]+' --include=index.html . \
+            | sed 's#^/#https://tendencity.store/#' | sort -u > extra.txt
+          wget -q -x -nc --tries=2 --timeout=30 -i extra.txt || true
+          echo "Archivos descargados: $(find . -type f | wc -l) | Tamaño: $(du -sh . | cut -f1)"
+          find . -path '*/p/*' -name index.html | wc -l | xargs echo "Fichas de producto:"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rescate-tendencity-store
+          path: rescate/
+          retention-days: 30
